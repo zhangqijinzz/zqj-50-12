@@ -49,7 +49,9 @@ export function Expiring() {
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showRecipeModal, setShowRecipeModal] = useState(false);
-  const [recipeModalIngredients, setRecipeModalIngredients] = useState<string[]>([]);
+  const [recipeModalIngredients, setRecipeModalIngredients] = useState<
+    { id: string; name: string; emoji: string }[]
+  >([]);
 
   const allStock = getStockWithStatus();
   const { urgent, warning, fresh, expired } = getStockByStatus();
@@ -81,8 +83,11 @@ export function Expiring() {
 
   const handleMarkUsed = () => {
     if (selectedIds.size === 0) return;
-    const ids = Array.from(selectedIds);
-    setRecipeModalIngredients(ids);
+    const items = allStock.filter((s) => selectedIds.has(s.id));
+    const ids = items.map((i) => i.id);
+    setRecipeModalIngredients(
+      items.map((i) => ({ id: i.id, name: i.name, emoji: i.emoji }))
+    );
     batchRemoveStockIngredients(ids, 'used');
     setSelectedIds(new Set());
     setShowRecipeModal(true);
@@ -103,7 +108,8 @@ export function Expiring() {
 
   const recommendedForUsed = useMemo(() => {
     if (recipeModalIngredients.length === 0) return [];
-    return getMatchedRecipesForIngredients(recipeModalIngredients).slice(0, 8);
+    const ids = recipeModalIngredients.map((i) => i.id);
+    return getMatchedRecipesForIngredients(ids).slice(0, 8);
   }, [recipeModalIngredients, getMatchedRecipesForIngredients]);
 
   const selectedItems = useMemo(
@@ -548,7 +554,7 @@ function RecipeRecommendationModal({
   onGoToRecipes,
 }: {
   recipes: MatchedRecipe[];
-  usedIngredients: string[];
+  usedIngredients: { id: string; name: string; emoji: string }[];
   onClose: () => void;
   onGoToRecipes: () => void;
 }) {
@@ -587,19 +593,15 @@ function RecipeRecommendationModal({
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5 mt-3">
-            {usedIngredients.map((id) => {
-              const ing = getIngredientById(id);
-              if (!ing) return null;
-              return (
-                <span
-                  key={id}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white text-xs font-medium text-gray-700 shadow-sm"
-                >
-                  <span className="text-base">{ing.emoji}</span>
-                  {ing.name}
-                </span>
-              );
-            })}
+            {usedIngredients.map((ing) => (
+              <span
+                key={ing.id}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white text-xs font-medium text-gray-700 shadow-sm"
+              >
+                <span className="text-base">{ing.emoji}</span>
+                {ing.name}
+              </span>
+            ))}
           </div>
         </div>
 
