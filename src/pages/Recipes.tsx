@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore, getIngredientById } from '@/store/useStore';
 import { Link } from 'react-router-dom';
-import { Clock, ChefHat, X, ChevronDown, ChevronUp, Filter, Sparkles, UtensilsCrossed, AlertCircle, Carrot } from 'lucide-react';
+import { Clock, ChefHat, X, ChevronDown, Filter, Sparkles, UtensilsCrossed, AlertCircle, Carrot } from 'lucide-react';
 import type { MatchedRecipe, FilterKey } from '@/types';
 
 const FILTERS: { key: FilterKey; label: string; emoji: string }[] = [

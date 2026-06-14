@@ -269,7 +269,6 @@ export function Ingredients() {
 }
 
 function DatePickerModal({
-  ingredientId: _ingredientId,
   currentDate,
   onClose,
   onSave,

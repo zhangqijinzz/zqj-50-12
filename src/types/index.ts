@@ -54,3 +54,16 @@ export interface UserPreferences {
 }
 
 export type FilterKey = 'onePot' | 'quickMeal' | 'lessDishes' | 'vegetarian';
+
+export type ConsumptionType = 'used' | 'discarded';
+
+export interface ConsumptionRecord {
+  id: string;
+  ingredientId: string;
+  ingredientName: string;
+  emoji: string;
+  type: ConsumptionType;
+  timestamp: string;
+  purchaseDate: string;
+  remainingDays: number;
+}

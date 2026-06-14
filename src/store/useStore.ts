@@ -4,11 +4,12 @@ import type {
   StockIngredient,
   StockIngredientWithStatus,
   ExpiryStatus,
-  Recipe,
   MatchedRecipe,
   UserPreferences,
   Ingredient,
   IngredientCategory,
+  ConsumptionType,
+  ConsumptionRecord,
 } from '@/types';
 import { INGREDIENTS, INGREDIENT_MAP } from '@/data/ingredients';
 import { RECIPES } from '@/data/recipes';
@@ -17,13 +18,17 @@ interface StoreState {
   stockIngredients: StockIngredient[];
   preferences: UserPreferences;
   customIngredients: Ingredient[];
+  consumptionRecords: ConsumptionRecord[];
 
   addStockIngredient: (ingredientId: string, purchaseDate?: string) => void;
   removeStockIngredient: (ingredientId: string) => void;
+  batchRemoveStockIngredients: (ingredientIds: string[], type: ConsumptionType) => void;
   isInStock: (ingredientId: string) => boolean;
   updatePurchaseDate: (ingredientId: string, purchaseDate: string) => void;
   togglePreference: (key: keyof UserPreferences) => void;
   addCustomIngredient: (ingredient: Ingredient) => void;
+  addConsumptionRecord: (record: ConsumptionRecord) => void;
+  getConsumptionRecords: () => ConsumptionRecord[];
 
   getAllIngredients: () => Ingredient[];
   getIngredientsByCategory: (category: IngredientCategory) => Ingredient[];
@@ -36,6 +41,7 @@ interface StoreState {
   };
   getStockIds: () => string[];
   getMatchedRecipes: () => MatchedRecipe[];
+  getMatchedRecipesForIngredients: (ingredientIds: string[]) => MatchedRecipe[];
   getFilteredRecipes: () => MatchedRecipe[];
 }
 
@@ -68,6 +74,7 @@ export const useStore = create<StoreState>()(
       stockIngredients: [],
       preferences: initialPreferences,
       customIngredients: [],
+      consumptionRecords: [],
 
       addStockIngredient: (ingredientId, purchaseDate) => {
         const base = INGREDIENT_MAP[ingredientId] ||
@@ -88,6 +95,42 @@ export const useStore = create<StoreState>()(
             (s) => s.id !== ingredientId
           ),
         });
+      },
+
+      batchRemoveStockIngredients: (ingredientIds, type) => {
+        const { stockIngredients, getStockWithStatus } = get();
+        const stockWithStatus = getStockWithStatus();
+        const now = new Date().toISOString();
+
+        const newRecords: ConsumptionRecord[] = stockWithStatus
+          .filter((s) => ingredientIds.includes(s.id))
+          .map((s) => ({
+            id: `consumption-${Date.now()}-${s.id}`,
+            ingredientId: s.id,
+            ingredientName: s.name,
+            emoji: s.emoji,
+            type,
+            timestamp: now,
+            purchaseDate: s.purchaseDate,
+            remainingDays: s.remainingDays,
+          }));
+
+        set({
+          stockIngredients: stockIngredients.filter(
+            (s) => !ingredientIds.includes(s.id)
+          ),
+          consumptionRecords: [...newRecords, ...get().consumptionRecords],
+        });
+      },
+
+      addConsumptionRecord: (record) => {
+        set({
+          consumptionRecords: [record, ...get().consumptionRecords],
+        });
+      },
+
+      getConsumptionRecords: () => {
+        return get().consumptionRecords;
       },
 
       isInStock: (ingredientId) => {
@@ -187,9 +230,41 @@ export const useStore = create<StoreState>()(
         });
       },
 
+      getMatchedRecipesForIngredients: (ingredientIds) => {
+        const matched: MatchedRecipe[] = [];
+
+        for (const recipe of RECIPES) {
+          const matchedIds = recipe.requiredIngredients.filter((id) =>
+            ingredientIds.includes(id)
+          );
+          if (matchedIds.length === 0) continue;
+
+          const matchPercentage = Math.round(
+            (matchedIds.length / recipe.requiredIngredients.length) * 100
+          );
+          const missingIds = recipe.requiredIngredients.filter(
+            (id) => !ingredientIds.includes(id)
+          );
+
+          matched.push({
+            ...recipe,
+            matchPercentage,
+            matchedIngredients: matchedIds,
+            missingIngredients: missingIds,
+          });
+        }
+
+        return matched.sort((a, b) => {
+          if (b.matchPercentage !== a.matchPercentage) {
+            return b.matchPercentage - a.matchPercentage;
+          }
+          return a.cookTimeMinutes - b.cookTimeMinutes;
+        });
+      },
+
       getFilteredRecipes: () => {
         const { preferences } = get();
-        let recipes = get().getMatchedRecipes();
+        const recipes = get().getMatchedRecipes();
 
         const prefEntries = Object.entries(preferences) as [keyof UserPreferences, boolean][];
         const activePrefs = prefEntries.filter(([, v]) => v);
@@ -220,6 +295,7 @@ export const useStore = create<StoreState>()(
         stockIngredients: state.stockIngredients,
         preferences: state.preferences,
         customIngredients: state.customIngredients,
+        consumptionRecords: state.consumptionRecords,
       }),
     }
   )
